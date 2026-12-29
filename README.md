@@ -116,7 +116,7 @@ La autenticación usa el desafío HTTP Digest que devuelve la cámara. `expo-cry
 | Reanimated y Worklets        | Aplicar escala y paneo en el hilo de UI                      |
 | `expo-secure-store`          | Persistir la configuración y credenciales de las cámaras     |
 | `expo-crypto`                | Calcular la respuesta HTTP Digest de ONVIF                   |
-| Expo Config Plugins          | Generar configuración Android de red a partir de `app.json`  |
+| Expo Config Plugins          | Generar configuración Android de red, icono y splash desde `app.json` |
 
 Poodle necesita un development build o una compilación nativa porque VLC, Nitro Modules, Gesture Handler y Reanimated incluyen código nativo. Expo Go no incluye estos módulos.
 

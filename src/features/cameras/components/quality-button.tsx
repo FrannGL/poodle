@@ -28,7 +28,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     paddingHorizontal: 0,
   },
-  selected: { backgroundColor: '#A9DFC9' },
-  text: { color: '#C2D7CE', fontSize: 10, fontWeight: '700' },
-  selectedText: { color: '#17383D' },
+  selected: { backgroundColor: '#F5C27D' },
+  text: { color: '#D9C3B0', fontSize: 10, fontWeight: '700' },
+  selectedText: { color: '#2A1610' },
 });

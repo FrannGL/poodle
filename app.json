@@ -20,7 +20,7 @@
     "android": {
       "package": "com.poodle.cameraapp",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#B85838",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -32,6 +32,16 @@
     },
     "plugins": [
       "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "android": {
+            "backgroundColor": "#FAF3E8",
+            "image": "./assets/splash-icon.png",
+            "imageWidth": 220
+          }
+        }
+      ],
       [
         "expo-build-properties",
         {
