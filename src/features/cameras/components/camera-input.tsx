@@ -20,7 +20,7 @@ export function CameraInput(props: CameraInputProps) {
         keyboardType={props.keyboardType ?? 'default'}
         onChangeText={props.onChangeText}
         placeholder={props.placeholder}
-        placeholderTextColor="#849393"
+        placeholderTextColor="#9E8679"
         secureTextEntry={props.secureTextEntry}
         style={styles.input}
         value={props.value}
@@ -31,15 +31,15 @@ export function CameraInput(props: CameraInputProps) {
 
 const styles = StyleSheet.create({
   group: { marginBottom: 13 },
-  label: { color: '#34514D', fontSize: 12, fontWeight: '700', marginBottom: 6 },
+  label: { color: '#4F3327', fontSize: 12, fontWeight: '700', marginBottom: 6 },
   input: {
     height: 48,
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#D1E0D9',
-    backgroundColor: '#FFFFFF',
+    borderColor: '#E4D1BC',
+    backgroundColor: '#FFFDF9',
     paddingHorizontal: 14,
-    color: '#17353B',
+    color: '#2A1610',
     fontSize: 14,
   },
 });

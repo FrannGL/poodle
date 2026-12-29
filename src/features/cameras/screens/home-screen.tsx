@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraFullscreenModal } from '../components/camera-fullscreen-modal';
 import { CameraPreviewCard } from '../components/camera-preview-card';
@@ -24,7 +24,7 @@ export function HomeScreen() {
     saveCamera,
     chooseStream,
   } = useCameras();
-  
+
   const [form, setForm] = useState<CameraForm>(emptyForm);
   const [editingCameraId, setEditingCameraId] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -77,10 +77,11 @@ export function HomeScreen() {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
             <View style={styles.brandLockup}>
-              <View style={styles.brandMark}>
-                <View style={styles.brandDot} />
-                <View style={styles.brandDotSmall} />
-              </View>
+              <Image
+                source={require('../../../../assets/icon.png')}
+                style={styles.brandMark}
+                accessibilityIgnoresInvertColors
+              />
               <Text style={styles.brand}>poodle</Text>
             </View>
             <Pressable
@@ -144,7 +145,7 @@ export function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  app: { flex: 1, backgroundColor: '#EDF4F2' },
+  app: { flex: 1, backgroundColor: '#FAF3E8' },
   safeContent: { flex: 1 },
   content: { paddingHorizontal: 22, paddingTop: 8, paddingBottom: 32 },
   header: {
@@ -155,36 +156,22 @@ const styles = StyleSheet.create({
   },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandMark: {
-    width: 30,
-    height: 30,
+    width: 34,
+    height: 34,
     borderRadius: 10,
-    backgroundColor: '#153940',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
   },
-  brandDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: '#A9DFC9' },
-  brandDotSmall: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#F2A875',
-    position: 'absolute',
-    top: 5,
-    right: 6,
-  },
-  brand: { color: '#17353B', fontSize: 22, fontWeight: '800', letterSpacing: -0.8 },
+  brand: { color: '#2A1610', fontSize: 22, fontWeight: '800', letterSpacing: -0.8 },
   settingsButton: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#DCEAE6',
+    backgroundColor: '#F0E4D4',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  settingsGlyph: { color: '#254B4C', fontSize: 18, fontWeight: '800', letterSpacing: 1 },
+  settingsGlyph: { color: '#4A2B1F', fontSize: 18, fontWeight: '800', letterSpacing: 1 },
   intro: { paddingTop: 20, paddingBottom: 12 },
-  eyebrow: { color: '#598477', fontSize: 11, fontWeight: '800', letterSpacing: 1.4 },
-  loadingText: { color: '#71857F', fontSize: 11, textAlign: 'center', marginTop: 9 },
-  startupError: { color: '#AF4E3D', fontSize: 12, textAlign: 'center', marginTop: 12 },
+  eyebrow: { color: '#B85838', fontSize: 11, fontWeight: '800', letterSpacing: 1.4 },
+  loadingText: { color: '#8C7265', fontSize: 11, textAlign: 'center', marginTop: 9 },
+  startupError: { color: '#B53D2A', fontSize: 12, textAlign: 'center', marginTop: 12 },
 });

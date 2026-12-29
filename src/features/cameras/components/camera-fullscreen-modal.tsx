@@ -1,11 +1,4 @@
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VlcPlayerView } from 'rn-vlc-plyr';
@@ -117,7 +110,7 @@ export function CameraFullscreenModal({
                       </View>
                       {!playing ? (
                         <View pointerEvents="none" style={styles.gridLoading}>
-                          {cameraPlayer.isOpening ? <ActivityIndicator color="#B4E3D0" /> : null}
+                          {cameraPlayer.isOpening ? <ActivityIndicator color="#FCE0AF" /> : null}
                           <Text style={styles.loadingText}>
                             {cameraPlayer.hasError ? 'No pudimos abrir el video' : 'Conectando…'}
                           </Text>
@@ -146,7 +139,7 @@ export function CameraFullscreenModal({
               </Animated.View>
               {!isPlaying ? (
                 <View pointerEvents="none" style={styles.fullscreenLoading}>
-                  {isOpening ? <ActivityIndicator color="#B4E3D0" size="large" /> : null}
+                  {isOpening ? <ActivityIndicator color="#FCE0AF" size="large" /> : null}
                   <Text style={styles.loadingText}>
                     {hasError ? 'No pudimos abrir el video' : 'Conectando…'}
                   </Text>
@@ -211,7 +204,7 @@ export function CameraFullscreenModal({
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#050A0B' },
+  page: { flex: 1, backgroundColor: '#0D0705' },
   fullscreenVideo: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   fullscreenPlayer: { ...StyleSheet.absoluteFill },
   fullscreenScale: { ...StyleSheet.absoluteFill },
@@ -224,14 +217,14 @@ const styles = StyleSheet.create({
   gridTile: {
     flex: 1,
     minHeight: 0,
-    backgroundColor: '#111A1B',
+    backgroundColor: '#1C100B',
     borderRadius: 12,
     overflow: 'hidden',
   },
   gridRotator: { position: 'absolute' },
   gridPlayer: StyleSheet.absoluteFill,
   gridEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  gridEmptyText: { color: '#82938D', fontSize: 13 },
+  gridEmptyText: { color: '#9C8375', fontSize: 13 },
   gridTileLabel: {
     position: 'absolute',
     top: 44,
@@ -244,19 +237,19 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 9,
     borderRadius: 10,
-    backgroundColor: 'rgba(12, 24, 25, 0.76)',
+    backgroundColor: 'rgba(38, 22, 16, 0.78)',
     transform: [{ rotate: '90deg' }],
   },
-  gridLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#9B766B' },
-  gridLiveDotOn: { backgroundColor: '#8DE0BA' },
-  gridTileName: { color: '#FFFFFF', fontSize: 11, fontWeight: '700', flexShrink: 1 },
+  gridLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#9C7B69' },
+  gridLiveDotOn: { backgroundColor: '#F5A462' },
+  gridTileName: { color: '#FFF5E6', fontSize: 11, fontWeight: '700', flexShrink: 1 },
   gridLoading: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  loadingText: { color: '#EAF2EE', fontSize: 13, fontWeight: '600' },
+  loadingText: { color: '#FFF5E6', fontSize: 13, fontWeight: '600' },
   topBar: {
     position: 'absolute',
     left: 18,
@@ -269,12 +262,12 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: 'rgba(12, 24, 25, 0.72)',
+    backgroundColor: 'rgba(38, 22, 16, 0.76)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeText: { color: '#FFFFFF', fontSize: 29, lineHeight: 32, fontWeight: '300' },
-  cameraTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', flex: 1 },
+  closeText: { color: '#FFF5E6', fontSize: 29, lineHeight: 32, fontWeight: '300' },
+  cameraTitle: { color: '#FFF5E6', fontSize: 16, fontWeight: '700', flex: 1 },
   liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -282,10 +275,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: 'rgba(12, 24, 25, 0.72)',
+    backgroundColor: 'rgba(38, 22, 16, 0.76)',
   },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#8DE0BA' },
-  liveText: { color: '#E1F1EA', fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#F5A462' },
+  liveText: { color: '#FCE0AF', fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
   bottomBar: {
     position: 'absolute',
     alignSelf: 'center',
@@ -293,7 +286,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 5,
     borderRadius: 15,
-    backgroundColor: 'rgba(12, 24, 25, 0.78)',
+    backgroundColor: 'rgba(38, 22, 16, 0.82)',
     gap: 8,
   },
   qualityGroup: { flexDirection: 'row', alignItems: 'center', gap: 3 },
@@ -305,9 +298,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 8,
     borderRadius: 10,
-    backgroundColor: 'rgba(226, 240, 234, 0.16)',
+    backgroundColor: 'rgba(252, 224, 175, 0.16)',
   },
-  zoomResetText: { color: '#E1F1EA', fontSize: 10, fontWeight: '800' },
+  zoomResetText: { color: '#FFF5E6', fontSize: 10, fontWeight: '800' },
   fullscreenLoading: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
