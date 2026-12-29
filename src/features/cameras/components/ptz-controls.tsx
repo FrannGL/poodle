@@ -57,7 +57,9 @@ export function PtzControls({ camera }: PtzControlsProps) {
     } catch (error) {
       Alert.alert(
         'No se pudo mover el lente',
-        error instanceof Error ? error.message : 'Revisá la conexión de la cámara e intentá de nuevo.',
+        error instanceof Error
+          ? error.message
+          : 'Revisá la conexión de la cámara e intentá de nuevo.',
       );
     } finally {
       setBusy(false);
@@ -68,7 +70,9 @@ export function PtzControls({ camera }: PtzControlsProps) {
     <View style={styles.container}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={expanded ? 'Ocultar controles de rotación' : 'Mostrar controles de rotación'}
+        accessibilityLabel={
+          expanded ? 'Ocultar controles de rotación' : 'Mostrar controles de rotación'
+        }
         disabled={loading || busy}
         onPress={() => void toggleControls()}
         style={[styles.toggle, expanded && styles.toggleActive]}
@@ -81,7 +85,6 @@ export function PtzControls({ camera }: PtzControlsProps) {
         <View style={styles.pad}>
           <View style={styles.padHeading}>
             <Text style={styles.padTitle}>Rotación lente inferior</Text>
-            <Text style={styles.padHint}>Solo se mueve el lente inferior.</Text>
           </View>
           <View style={styles.padRow}>
             <DirectionButton item={directions[0]} disabled={busy} onPress={move} />
@@ -115,7 +118,11 @@ function DirectionButton({
       accessibilityLabel={`Mover lente ${item.direction === 'up' ? 'arriba' : item.direction === 'down' ? 'abajo' : item.direction === 'left' ? 'a la izquierda' : 'a la derecha'}`}
       disabled={disabled}
       onPress={() => void onPress(item.direction)}
-      style={({ pressed }) => [styles.directionButton, pressed && styles.directionPressed, disabled && styles.disabled]}
+      style={({ pressed }) => [
+        styles.directionButton,
+        pressed && styles.directionPressed,
+        disabled && styles.disabled,
+      ]}
     >
       <Text style={styles.directionText}>{item.label}</Text>
     </Pressable>
@@ -144,12 +151,12 @@ const styles = StyleSheet.create({
   pad: {
     position: 'absolute',
     bottom: 50,
-    left: -98,
-    width: 234,
+    left: -84,
+    width: 200,
     alignItems: 'center',
-    gap: 7,
-    padding: 12,
-    borderRadius: 20,
+    gap: 5,
+    padding: 10,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(180, 227, 208, 0.2)',
     backgroundColor: 'rgba(12, 24, 25, 0.96)',
@@ -159,20 +166,32 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 12,
   },
-  padHeading: { alignItems: 'center', gap: 3, paddingBottom: 2 },
-  padTitle: { color: '#B4E3D0', fontSize: 12, fontWeight: '700' },
-  padHint: { color: '#D9E6E0', fontSize: 10, fontWeight: '500' },
-  padRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  padHeading: { alignItems: 'center', paddingBottom: 1 },
+  padTitle: { color: '#B4E3D0', fontSize: 11, fontWeight: '700' },
+  padRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   directionButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(226, 240, 234, 0.14)',
   },
   directionPressed: { backgroundColor: '#B4E3D0' },
-  directionText: { color: '#F1F7F4', fontSize: 21, fontWeight: '700' },
-  padCenter: { width: 42, height: 42, borderRadius: 13, backgroundColor: 'rgba(226, 240, 234, 0.06)' },
+  directionText: {
+    color: '#F1F7F4',
+    fontSize: 19,
+    lineHeight: 22,
+    fontWeight: '700',
+    includeFontPadding: false,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+  },
+  padCenter: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: 'rgba(226, 240, 234, 0.06)',
+  },
   disabled: { opacity: 0.5 },
 });

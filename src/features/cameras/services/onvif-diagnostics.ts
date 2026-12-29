@@ -23,13 +23,18 @@ function parseDigestChallenge(header: string | null) {
   if (!header?.startsWith('Digest ')) throw new Error('La cámara no ofreció autenticación Digest.');
 
   const parameters = new Map<string, string>();
-  for (const match of header.slice('Digest '.length).matchAll(/([a-zA-Z][\w-]*)=(?:"([^"]*)"|([^,\s]+))/g)) {
+  for (const match of header
+    .slice('Digest '.length)
+    .matchAll(/([a-zA-Z][\w-]*)=(?:"([^"]*)"|([^,\s]+))/g)) {
     parameters.set(match[1].toLowerCase(), match[2] ?? match[3] ?? '');
   }
 
   const realm = parameters.get('realm');
   const nonce = parameters.get('nonce');
-  const qop = parameters.get('qop')?.split(',').map((value) => value.trim());
+  const qop = parameters
+    .get('qop')
+    ?.split(',')
+    .map((value) => value.trim());
   if (!realm || !nonce || !qop?.includes('auth')) {
     throw new Error('La cámara devolvió un desafío Digest no compatible.');
   }
@@ -74,10 +79,12 @@ async function createDigestAuthorization(
 }
 
 function soapEnvelope(operation: string, namespace: string, operationBody = '') {
-  return `<?xml version="1.0" encoding="UTF-8"?>` +
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>` +
     `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:op="${namespace}" ` +
     `xmlns:tt="http://www.onvif.org/ver10/schema">` +
-    `<s:Body><op:${operation}>${operationBody}</op:${operation}></s:Body></s:Envelope>`;
+    `<s:Body><op:${operation}>${operationBody}</op:${operation}></s:Body></s:Envelope>`
+  );
 }
 
 async function requestOnvif(
@@ -168,9 +175,11 @@ export async function findPtzProfile(camera: CameraSettings) {
     'http://www.onvif.org/ver10/media/wsdl',
   );
   const profiles = parseProfiles(profilesXml);
-  return profiles.find((profile) => profile.name === 'mainStream00' && profile.hasPtz)
-    ?? profiles.find((profile) => profile.hasPtz)
-    ?? null;
+  return (
+    profiles.find((profile) => profile.name === 'mainStream00' && profile.hasPtz) ??
+    profiles.find((profile) => profile.hasPtz) ??
+    null
+  );
 }
 
 export async function pulsePtz(
@@ -221,12 +230,18 @@ function decodeXmlText(value: string) {
 }
 
 function readTag(value: string, tag: string) {
-  const match = value.match(new RegExp(`<(?:(?:[\\w-]+):)?${tag}\\b[^>]*>([\\s\\S]*?)<\\/(?:(?:[\\w-]+):)?${tag}\\s*>`, 'i'));
+  const match = value.match(
+    new RegExp(
+      `<(?:(?:[\\w-]+):)?${tag}\\b[^>]*>([\\s\\S]*?)<\\/(?:(?:[\\w-]+):)?${tag}\\s*>`,
+      'i',
+    ),
+  );
   return match ? decodeXmlText(match[1]) : '';
 }
 
 function parseProfiles(xml: string): OnvifProfile[] {
-  const blocks = xml.match(/<(?:[\w-]+:)?Profiles\b[^>]*>[\s\S]*?<\/(?:[\w-]+:)?Profiles\s*>/gi) ?? [];
+  const blocks =
+    xml.match(/<(?:[\w-]+:)?Profiles\b[^>]*>[\s\S]*?<\/(?:[\w-]+:)?Profiles\s*>/gi) ?? [];
   return blocks.map((block, index) => {
     const token = block.match(/\btoken="([^"]+)"/i)?.[1] ?? `profile-${index + 1}`;
     return {

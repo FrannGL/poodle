@@ -32,9 +32,9 @@ export function HomeScreen() {
   const [fullscreenMode, setFullscreenMode] = useState<FullscreenMode>('single');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-  const zoom = useCameraZoom();
   const gridMode = fullscreen && fullscreenMode === 'grid';
   const playerState = useCameraPlayer(activeCamera, !gridMode);
+  const zoom = useCameraZoom(playerState.videoSize);
 
   const openAddCamera = () => {
     setEditingCameraId(null);
