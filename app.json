@@ -11,7 +11,10 @@
       "bundleIdentifier": "com.poodle.cameraapp",
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "Poodle se conecta a tu cámara en la red de casa para mostrar el video en vivo."
+        "NSLocalNetworkUsageDescription": "Poodle se conecta a tu cámara en la red de casa para mostrar y controlar el video en vivo.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
