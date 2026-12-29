@@ -13,6 +13,7 @@ import type { useCameraPlayer } from '../hooks/use-camera-player';
 import type { useCameraZoom } from '../hooks/use-camera-zoom';
 import type { CameraSettings, FullscreenMode, StreamQuality } from '../types/camera';
 import { QualityButton } from './quality-button';
+import { PtzControls } from './ptz-controls';
 import { useCameraPlayer as usePlayer } from '../hooks/use-camera-player';
 
 type CameraFullscreenModalProps = {
@@ -184,26 +185,31 @@ export function CameraFullscreenModal({
 
         {mode === 'single' ? (
           <View style={styles.bottomBar}>
-            <QualityButton
-              selected={activeCamera?.stream === 1}
-              label="Liviano"
-              onPress={() => onStreamChange(1)}
-              centered
-            />
-            <QualityButton
-              selected={activeCamera?.stream === 0}
-              label="HD"
-              onPress={() => onStreamChange(0)}
-              centered
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Restablecer zoom, ${zoom.scale.toFixed(1)} por`}
-              onPress={zoom.reset}
-              style={styles.zoomResetButton}
-            >
-              <Text style={styles.zoomResetText}>{zoom.scale.toFixed(1)}×</Text>
-            </Pressable>
+            <View style={styles.qualityGroup}>
+              <QualityButton
+                selected={activeCamera?.stream === 1}
+                label="Liviano"
+                onPress={() => onStreamChange(1)}
+                centered
+              />
+              <QualityButton
+                selected={activeCamera?.stream === 0}
+                label="HD"
+                onPress={() => onStreamChange(0)}
+                centered
+              />
+            </View>
+            <View style={styles.utilityGroup}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Restablecer zoom, ${zoom.scale.toFixed(1)} por`}
+                onPress={zoom.reset}
+                style={styles.zoomResetButton}
+              >
+                <Text style={styles.zoomResetText}>{zoom.scale.toFixed(1)}×</Text>
+              </Pressable>
+              {activeCamera ? <PtzControls camera={activeCamera} /> : null}
+            </View>
           </View>
         ) : null}
       </View>
@@ -302,11 +308,14 @@ const styles = StyleSheet.create({
     bottom: Platform.OS === 'ios' ? 42 : 20,
     alignSelf: 'center',
     flexDirection: 'row',
+    alignItems: 'center',
     padding: 5,
     borderRadius: 15,
     backgroundColor: 'rgba(12, 24, 25, 0.78)',
-    gap: 3,
+    gap: 8,
   },
+  qualityGroup: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  utilityGroup: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   zoomResetButton: {
     minWidth: 42,
     minHeight: 34,
