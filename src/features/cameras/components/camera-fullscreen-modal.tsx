@@ -1,7 +1,6 @@
 import {
   ActivityIndicator,
   Modal,
-  PanResponder,
   Pressable,
   StyleSheet,
   Text,
@@ -10,6 +9,8 @@ import {
 import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VlcPlayerView } from 'rn-vlc-plyr';
+import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated from 'react-native-reanimated';
 import type { useCameraPlayer } from '../hooks/use-camera-player';
 import type { useCameraZoom } from '../hooks/use-camera-zoom';
 import type { CameraSettings, FullscreenMode, StreamQuality } from '../types/camera';
@@ -41,18 +42,6 @@ export function CameraFullscreenModal({
   onStreamChange,
 }: CameraFullscreenModalProps) {
   const insets = useSafeAreaInsets();
-  const [pinchResponder] = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponderCapture: () => true,
-      onMoveShouldSetPanResponderCapture: (event) => event.nativeEvent.touches.length >= 2,
-      onPanResponderGrant: (event) => zoom.beginPinch(event.nativeEvent.touches),
-      onPanResponderStart: (event) => zoom.beginPinch(event.nativeEvent.touches),
-      onPanResponderEnd: (event) => zoom.endPinch(event.nativeEvent.touches),
-      onPanResponderMove: (event) => zoom.updatePinch(event.nativeEvent.touches),
-      onPanResponderRelease: () => zoom.endPinch([]),
-      onPanResponderTerminate: () => zoom.endPinch([]),
-    }),
-  );
   const gridMode = visible && mode === 'grid';
   const gridCameras = [cameras[0] ?? null, cameras[1] ?? null, cameras[2] ?? null];
   const gridPlayer0 = usePlayer(gridCameras[0], gridMode, 1);
@@ -69,7 +58,7 @@ export function CameraFullscreenModal({
       supportedOrientations={['portrait']}
       onRequestClose={onClose}
     >
-      <View style={styles.page}>
+      <GestureHandlerRootView style={styles.page}>
         {mode === 'grid' ? (
           <View
             style={[
@@ -141,23 +130,30 @@ export function CameraFullscreenModal({
             })}
           </View>
         ) : (
-          <View {...pinchResponder.panHandlers} style={styles.fullscreenVideo}>
-            {activeCamera ? (
-              <VlcPlayerView
-                player={player}
-                style={[styles.fullscreenPlayer, { transform: [{ scale: zoom.scale }] }]}
-                resizeMode="contain"
-              />
-            ) : null}
-            {!isPlaying ? (
-              <View pointerEvents="none" style={styles.fullscreenLoading}>
-                {isOpening ? <ActivityIndicator color="#B4E3D0" size="large" /> : null}
-                <Text style={styles.loadingText}>
-                  {hasError ? 'No pudimos abrir el video' : 'Conectando…'}
-                </Text>
-              </View>
-            ) : null}
-          </View>
+          <GestureDetector gesture={zoom.gesture}>
+            <View onLayout={zoom.onLayout} style={styles.fullscreenVideo}>
+              <Animated.View style={[styles.fullscreenPlayer, zoom.translationStyle]}>
+                <Animated.View style={[styles.fullscreenScale, zoom.scaleStyle]}>
+                  {activeCamera ? (
+                    <VlcPlayerView
+                      player={player}
+                      style={styles.videoSurface}
+                      resizeMode="contain"
+                      surfaceType="texture"
+                    />
+                  ) : null}
+                </Animated.View>
+              </Animated.View>
+              {!isPlaying ? (
+                <View pointerEvents="none" style={styles.fullscreenLoading}>
+                  {isOpening ? <ActivityIndicator color="#B4E3D0" size="large" /> : null}
+                  <Text style={styles.loadingText}>
+                    {hasError ? 'No pudimos abrir el video' : 'Conectando…'}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          </GestureDetector>
         )}
 
         <View style={[styles.topBar, { top: insets.top + 10 }]}>
@@ -209,7 +205,7 @@ export function CameraFullscreenModal({
             </View>
           </View>
         ) : null}
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -217,7 +213,9 @@ export function CameraFullscreenModal({
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#050A0B' },
   fullscreenVideo: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  fullscreenPlayer: { flex: 1, width: '100%' },
+  fullscreenPlayer: { ...StyleSheet.absoluteFill },
+  fullscreenScale: { ...StyleSheet.absoluteFill },
+  videoSurface: { flex: 1, width: '100%' },
   cameraGrid: {
     flex: 1,
     paddingHorizontal: 8,
