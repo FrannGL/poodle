@@ -1,13 +1,14 @@
 import {
   ActivityIndicator,
   Modal,
-  Platform,
+  PanResponder,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VlcPlayerView } from 'rn-vlc-plyr';
 import type { useCameraPlayer } from '../hooks/use-camera-player';
 import type { useCameraZoom } from '../hooks/use-camera-zoom';
@@ -39,6 +40,19 @@ export function CameraFullscreenModal({
   onClose,
   onStreamChange,
 }: CameraFullscreenModalProps) {
+  const insets = useSafeAreaInsets();
+  const [pinchResponder] = useState(() =>
+    PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponderCapture: (event) => event.nativeEvent.touches.length >= 2,
+      onPanResponderGrant: (event) => zoom.beginPinch(event.nativeEvent.touches),
+      onPanResponderStart: (event) => zoom.beginPinch(event.nativeEvent.touches),
+      onPanResponderEnd: (event) => zoom.endPinch(event.nativeEvent.touches),
+      onPanResponderMove: (event) => zoom.updatePinch(event.nativeEvent.touches),
+      onPanResponderRelease: () => zoom.endPinch([]),
+      onPanResponderTerminate: () => zoom.endPinch([]),
+    }),
+  );
   const gridMode = visible && mode === 'grid';
   const gridCameras = [cameras[0] ?? null, cameras[1] ?? null, cameras[2] ?? null];
   const gridPlayer0 = usePlayer(gridCameras[0], gridMode, 1);
@@ -57,7 +71,12 @@ export function CameraFullscreenModal({
     >
       <View style={styles.page}>
         {mode === 'grid' ? (
-          <View style={styles.cameraGrid}>
+          <View
+            style={[
+              styles.cameraGrid,
+              { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 12 },
+            ]}
+          >
             {gridCameras.map((camera, index) => {
               const cameraPlayer = gridPlayers[index];
               const playing = cameraPlayer.isPlaying;
@@ -75,10 +94,9 @@ export function CameraFullscreenModal({
                   style={styles.gridTile}
                 >
                   {camera ? (
-                    <VlcPlayerView
-                      player={cameraPlayer.player}
+                    <View
                       style={[
-                        styles.gridPlayer,
+                        styles.gridRotator,
                         tileSize.width > 0 && {
                           width: tileSize.height,
                           height: tileSize.width,
@@ -87,8 +105,14 @@ export function CameraFullscreenModal({
                           transform: [{ rotate: '90deg' }],
                         },
                       ]}
-                      resizeMode="contain"
-                    />
+                    >
+                      <VlcPlayerView
+                        player={cameraPlayer.player}
+                        style={styles.gridPlayer}
+                        resizeMode="contain"
+                        surfaceType="texture"
+                      />
+                    </View>
                   ) : (
                     <View style={styles.gridEmpty}>
                       <Text style={styles.gridEmptyText}>Cámara sin configurar</Text>
@@ -117,12 +141,7 @@ export function CameraFullscreenModal({
             })}
           </View>
         ) : (
-          <View
-            onTouchEnd={(event) => zoom.endPinch(event.nativeEvent.touches)}
-            onTouchMove={(event) => zoom.updatePinch(event.nativeEvent.touches)}
-            onTouchStart={(event) => zoom.beginPinch(event.nativeEvent.touches)}
-            style={styles.fullscreenVideo}
-          >
+          <View {...pinchResponder.panHandlers} style={styles.fullscreenVideo}>
             {activeCamera ? (
               <VlcPlayerView
                 player={player}
@@ -141,50 +160,28 @@ export function CameraFullscreenModal({
           </View>
         )}
 
-        <View style={styles.topBar}>
-          {mode === 'single' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Cerrar pantalla completa"
-              onPress={onClose}
-              style={styles.closeButton}
-            >
-              <Text style={styles.closeText}>×</Text>
-            </Pressable>
-          ) : null}
-          <Text style={styles.cameraTitle}>
+        <View style={[styles.topBar, { top: insets.top + 10 }]}>
+          <Text numberOfLines={1} style={styles.cameraTitle}>
             {mode === 'grid' ? 'Todas las cámaras' : (activeCamera?.name ?? 'Cámara')}
           </Text>
-          {cameras.length > 1 && mode === 'single' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Ver las cámaras en cuadrícula"
-              onPress={() => onModeChange('grid')}
-              style={styles.gridToggle}
-            >
-              <Text style={styles.gridToggleText}>Ver 3</Text>
-            </Pressable>
-          ) : null}
           {mode === 'single' ? (
             <View style={styles.liveBadge}>
               <View style={styles.liveDot} />
               <Text style={styles.liveText}>EN VIVO</Text>
             </View>
           ) : null}
-          {mode === 'grid' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Cerrar pantalla completa"
-              onPress={onClose}
-              style={styles.closeButton}
-            >
-              <Text style={styles.closeText}>×</Text>
-            </Pressable>
-          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar pantalla completa"
+            onPress={onClose}
+            style={styles.closeButton}
+          >
+            <Text style={styles.closeText}>×</Text>
+          </Pressable>
         </View>
 
         {mode === 'single' ? (
-          <View style={styles.bottomBar}>
+          <View style={[styles.bottomBar, { bottom: insets.bottom + 36 }]}>
             <View style={styles.qualityGroup}>
               <QualityButton
                 selected={activeCamera?.stream === 1}
@@ -224,8 +221,6 @@ const styles = StyleSheet.create({
   cameraGrid: {
     flex: 1,
     paddingHorizontal: 8,
-    paddingTop: Platform.OS === 'ios' ? 104 : 76,
-    paddingBottom: Platform.OS === 'ios' ? 18 : 12,
     gap: 8,
   },
   gridTile: {
@@ -235,7 +230,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
   },
-  gridPlayer: { position: 'absolute' },
+  gridRotator: { position: 'absolute' },
+  gridPlayer: StyleSheet.absoluteFill,
   gridEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   gridEmptyText: { color: '#82938D', fontSize: 13 },
   gridTileLabel: {
@@ -265,7 +261,6 @@ const styles = StyleSheet.create({
   loadingText: { color: '#EAF2EE', fontSize: 13, fontWeight: '600' },
   topBar: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 52 : 22,
     left: 18,
     right: 18,
     flexDirection: 'row',
@@ -282,16 +277,6 @@ const styles = StyleSheet.create({
   },
   closeText: { color: '#FFFFFF', fontSize: 29, lineHeight: 32, fontWeight: '300' },
   cameraTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', flex: 1 },
-  gridToggle: {
-    minWidth: 48,
-    height: 38,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(12, 24, 25, 0.78)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gridToggleText: { color: '#E1F1EA', fontSize: 11, fontWeight: '800' },
   liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -305,7 +290,6 @@ const styles = StyleSheet.create({
   liveText: { color: '#E1F1EA', fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
   bottomBar: {
     position: 'absolute',
-    bottom: Platform.OS === 'ios' ? 42 : 20,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
