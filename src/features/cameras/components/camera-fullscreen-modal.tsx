@@ -1,15 +1,106 @@
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VlcPlayerView } from 'rn-vlc-plyr';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import type { useCameraPlayer } from '../hooks/use-camera-player';
-import type { useCameraZoom } from '../hooks/use-camera-zoom';
 import type { CameraSettings, FullscreenMode, StreamQuality } from '../types/camera';
 import { QualityButton } from './quality-button';
 import { PtzControls } from './ptz-controls';
 import { useCameraPlayer as usePlayer } from '../hooks/use-camera-player';
+import { useCameraZoom } from '../hooks/use-camera-zoom';
+
+type GridCameraTileProps = {
+  camera: CameraSettings | null;
+  playerState: ReturnType<typeof useCameraPlayer>;
+  tileSize: { width: number; height: number };
+  onTileLayout: (event: LayoutChangeEvent) => void;
+};
+
+function GridCameraTile({ camera, playerState, tileSize, onTileLayout }: GridCameraTileProps) {
+  const zoom = useCameraZoom({
+    width: playerState.videoSize.height,
+    height: playerState.videoSize.width,
+  });
+  const tileContent = (
+    <View onLayout={onTileLayout} style={styles.gridTile}>
+      {camera ? (
+        <Animated.View style={[styles.gridVideoViewport, zoom.translationStyle]}>
+          <Animated.View style={[styles.gridVideoViewport, zoom.scaleStyle]}>
+            <View
+              style={[
+                styles.gridRotator,
+                tileSize.width > 0 && {
+                  width: tileSize.height,
+                  height: tileSize.width,
+                  left: (tileSize.width - tileSize.height) / 2,
+                  top: (tileSize.height - tileSize.width) / 2,
+                  transform: [{ rotate: '90deg' }],
+                },
+              ]}
+            >
+              <VlcPlayerView
+                player={playerState.player}
+                style={styles.gridPlayer}
+                resizeMode="contain"
+                surfaceType="texture"
+              />
+            </View>
+          </Animated.View>
+        </Animated.View>
+      ) : (
+        <View style={styles.gridEmpty}>
+          <Text style={styles.gridEmptyText}>Cámara sin configurar</Text>
+        </View>
+      )}
+      {camera ? (
+        <>
+          <View style={styles.gridTileLabel}>
+            <View style={[styles.gridLiveDot, playerState.isPlaying && styles.gridLiveDotOn]} />
+            <Text numberOfLines={1} style={styles.gridTileName}>
+              {camera.name}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Restablecer zoom de ${camera.name}, ${zoom.scale.toFixed(1)} por`}
+            onPress={zoom.reset}
+            style={styles.gridZoomButton}
+          >
+            <Text style={styles.gridZoomText}>{zoom.scale.toFixed(1)}×</Text>
+          </Pressable>
+          {!playerState.isPlaying ? (
+            <View pointerEvents="none" style={styles.gridLoading}>
+              {playerState.isOpening ? <ActivityIndicator color="#FCE0AF" /> : null}
+              <Text style={styles.loadingText}>
+                {playerState.hasError ? 'No pudimos abrir el video' : 'Conectando…'}
+              </Text>
+            </View>
+          ) : null}
+        </>
+      ) : null}
+    </View>
+  );
+
+  return camera ? (
+    <GestureDetector gesture={zoom.gesture}>
+      <View onLayout={zoom.onLayout} style={styles.gridGestureTarget}>
+        {tileContent}
+      </View>
+    </GestureDetector>
+  ) : (
+    tileContent
+  );
+}
 
 type CameraFullscreenModalProps = {
   visible: boolean;
@@ -61,11 +152,13 @@ export function CameraFullscreenModal({
           >
             {gridCameras.map((camera, index) => {
               const cameraPlayer = gridPlayers[index];
-              const playing = cameraPlayer.isPlaying;
               return (
-                <View
+                <GridCameraTile
                   key={camera?.id ?? `empty-${index}`}
-                  onLayout={(event) => {
+                  camera={camera}
+                  playerState={cameraPlayer}
+                  tileSize={tileSize}
+                  onTileLayout={(event) => {
                     const { width, height } = event.nativeEvent.layout;
                     setTileSize((current) =>
                       current.width === width && current.height === height
@@ -73,52 +166,7 @@ export function CameraFullscreenModal({
                         : { width, height },
                     );
                   }}
-                  style={styles.gridTile}
-                >
-                  {camera ? (
-                    <View
-                      style={[
-                        styles.gridRotator,
-                        tileSize.width > 0 && {
-                          width: tileSize.height,
-                          height: tileSize.width,
-                          left: (tileSize.width - tileSize.height) / 2,
-                          top: (tileSize.height - tileSize.width) / 2,
-                          transform: [{ rotate: '90deg' }],
-                        },
-                      ]}
-                    >
-                      <VlcPlayerView
-                        player={cameraPlayer.player}
-                        style={styles.gridPlayer}
-                        resizeMode="contain"
-                        surfaceType="texture"
-                      />
-                    </View>
-                  ) : (
-                    <View style={styles.gridEmpty}>
-                      <Text style={styles.gridEmptyText}>Cámara sin configurar</Text>
-                    </View>
-                  )}
-                  {camera ? (
-                    <>
-                      <View style={styles.gridTileLabel}>
-                        <View style={[styles.gridLiveDot, playing && styles.gridLiveDotOn]} />
-                        <Text numberOfLines={1} style={styles.gridTileName}>
-                          {camera.name}
-                        </Text>
-                      </View>
-                      {!playing ? (
-                        <View pointerEvents="none" style={styles.gridLoading}>
-                          {cameraPlayer.isOpening ? <ActivityIndicator color="#FCE0AF" /> : null}
-                          <Text style={styles.loadingText}>
-                            {cameraPlayer.hasError ? 'No pudimos abrir el video' : 'Conectando…'}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </>
-                  ) : null}
-                </View>
+                />
               );
             })}
           </View>
@@ -149,8 +197,13 @@ export function CameraFullscreenModal({
           </GestureDetector>
         )}
 
-        <View style={[styles.topBar, { top: insets.top + 10 }]}>
-          <Text numberOfLines={1} style={styles.cameraTitle}>
+        <View
+          style={[styles.topBar, { top: insets.top + 10 }, mode === 'grid' && styles.gridTopBar]}
+        >
+          <Text
+            numberOfLines={1}
+            style={[styles.cameraTitle, mode === 'grid' && styles.gridHeaderTitle]}
+          >
             {mode === 'grid' ? 'Todas las cámaras' : (activeCamera?.name ?? 'Cámara')}
           </Text>
           {mode === 'single' ? (
@@ -163,7 +216,7 @@ export function CameraFullscreenModal({
             accessibilityRole="button"
             accessibilityLabel="Cerrar pantalla completa"
             onPress={onClose}
-            style={styles.closeButton}
+            style={[styles.closeButton, mode === 'grid' && styles.gridCloseButton]}
           >
             <Text style={styles.closeText}>×</Text>
           </Pressable>
@@ -221,6 +274,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
   },
+  gridGestureTarget: { flex: 1, minHeight: 0 },
+  gridVideoViewport: { ...StyleSheet.absoluteFill },
   gridRotator: { position: 'absolute' },
   gridPlayer: StyleSheet.absoluteFill,
   gridEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -240,9 +295,29 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(38, 22, 16, 0.78)',
     transform: [{ rotate: '90deg' }],
   },
+  gridHeaderTitle: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    flex: 0,
+    textAlign: 'center',
+  },
   gridLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#9C7B69' },
   gridLiveDotOn: { backgroundColor: '#F5A462' },
   gridTileName: { color: '#FFF5E6', fontSize: 11, fontWeight: '700', flexShrink: 1 },
+  gridZoomButton: {
+    position: 'absolute',
+    right: 8,
+    bottom: 8,
+    minWidth: 40,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: 'rgba(38, 22, 16, 0.78)',
+  },
+  gridZoomText: { color: '#FFF5E6', fontSize: 10, fontWeight: '800' },
   gridLoading: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
@@ -258,6 +333,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  gridTopBar: { justifyContent: 'center' },
+  gridCloseButton: { position: 'absolute', right: 0 },
   closeButton: {
     width: 42,
     height: 42,
