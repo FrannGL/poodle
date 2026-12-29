@@ -33,6 +33,16 @@
     "plugins": [
       "expo-secure-store",
       [
+        "expo-splash-screen",
+        {
+          "android": {
+            "backgroundColor": "#FAF3E8",
+            "image": "./assets/splash-icon.png",
+            "imageWidth": 220
+          }
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {
