@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useVlcPlayer, useVlcPlayerEvent, useVlcPlayerStatus } from 'rn-vlc-plyr';
+import { useVlcPlayer, useVlcPlayerEvent, useVlcPlayerStatus, type VlcSourceInput } from 'rn-vlc-plyr';
 import { makeRtspUrl } from '../utils/rtsp';
 import type { CameraSettings, StreamQuality } from '../types/camera';
 
@@ -7,13 +7,15 @@ export function useCameraPlayer(
   camera: CameraSettings | null,
   enabled = true,
   streamOverride?: StreamQuality,
+  sourceOverride?: VlcSourceInput,
 ) {
   const source = useMemo(() => {
     if (!camera || !enabled) return null;
+    if (sourceOverride !== undefined) return sourceOverride;
     return makeRtspUrl(
       streamOverride === undefined ? camera : { ...camera, stream: streamOverride },
     );
-  }, [camera, enabled, streamOverride]);
+  }, [camera, enabled, sourceOverride, streamOverride]);
 
   const player = useVlcPlayer(source, (instance) => {
     instance.muted = true;

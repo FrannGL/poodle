@@ -17,9 +17,12 @@ type CameraSetupModalProps = {
   form: CameraForm;
   error: string;
   saving: boolean;
+  storageCheckResult: string;
+  checkingStorage: boolean;
   onChange: (field: keyof CameraForm, value: string) => void;
   onClose: () => void;
   onSave: () => void;
+  onCheckStorage: () => void;
 };
 
 export function CameraSetupModal({
@@ -28,9 +31,12 @@ export function CameraSetupModal({
   form,
   error,
   saving,
+  storageCheckResult,
+  checkingStorage,
   onChange,
   onClose,
   onSave,
+  onCheckStorage,
 }: CameraSetupModalProps) {
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -83,6 +89,17 @@ export function CameraSetupModal({
               onChangeText={(value) => onChange('password', value)}
               secureTextEntry
             />
+            <Pressable
+              accessibilityRole="button"
+              disabled={checkingStorage || saving}
+              onPress={onCheckStorage}
+              style={[styles.checkButton, (checkingStorage || saving) && styles.disabled]}
+            >
+              <Text style={styles.checkText}>
+                {checkingStorage ? 'Consultando la tarjeta SD…' : 'Probar grabaciones SD'}
+              </Text>
+            </Pressable>
+            {storageCheckResult ? <Text style={styles.checkResult}>{storageCheckResult}</Text> : null}
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <Pressable
               disabled={saving}
@@ -143,6 +160,19 @@ const styles = StyleSheet.create({
   closeText: { color: '#5A3628', fontSize: 27, lineHeight: 30, fontWeight: '400' },
   copy: { color: '#785E52', fontSize: 13, lineHeight: 19, marginTop: 7, marginBottom: 18 },
   error: { color: '#B53D2A', fontSize: 12, marginTop: -2, marginBottom: 8 },
+  checkButton: {
+    minHeight: 48,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: '#D8BFA6',
+    backgroundColor: '#FFF4E5',
+    marginTop: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 15,
+  },
+  checkText: { color: '#6A4332', fontSize: 14, fontWeight: '800' },
+  checkResult: { color: '#6E5548', fontSize: 12, lineHeight: 17, marginTop: 8 },
   saveButton: {
     height: 56,
     borderRadius: 17,
