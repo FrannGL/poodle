@@ -11,7 +11,7 @@ import { useCameraZoom } from '../hooks/use-camera-zoom';
 import { useCameras } from '../hooks/use-cameras';
 import { RecordingsScreen } from './recordings-screen';
 import type { CameraForm, FullscreenMode, StreamQuality } from '../types/camera';
-import { checkDvripRecordings } from '../services/dvrip';
+import { checkDvripRecordings } from '../services/dvrip-recordings-check';
 
 const emptyForm: CameraForm = { name: '', ip: '', username: '', password: '' };
 

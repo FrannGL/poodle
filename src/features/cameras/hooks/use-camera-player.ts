@@ -24,6 +24,8 @@ export function useCameraPlayer(
     instance.libvlcOptions = ['--network-caching=300'];
   });
   useEffect(() => {
+    // VLC is an imperative native player; mute is a runtime control on that instance.
+    // eslint-disable-next-line react-hooks/immutability
     player.muted = muted;
   }, [muted, player]);
   const status = useVlcPlayerStatus(player);
