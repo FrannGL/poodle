@@ -6,7 +6,6 @@ import {
   useSimultaneousGestures,
 } from 'react-native-gesture-handler';
 import { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
@@ -18,7 +17,6 @@ function clampTranslation(value: number, scale: number, imageSize: number, viewp
 }
 
 export function useCameraZoom(videoSize: { width: number; height: number }) {
-  const [scale, setScale] = useState(1);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const scaleValue = useSharedValue(1);
   const translationX = useSharedValue(0);
@@ -34,10 +32,6 @@ export function useCameraZoom(videoSize: { width: number; height: number }) {
   const translationStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translationX.get() }, { translateY: translationY.get() }],
   }));
-
-  const commitScale = useCallback((value: number) => {
-    setScale(value);
-  }, []);
 
   const pinchGesture = usePinchGesture({
     onActivate: (event) => {
@@ -87,9 +81,6 @@ export function useCameraZoom(videoSize: { width: number; height: number }) {
           viewport.height,
         ),
       );
-    },
-    onDeactivate: () => {
-      scheduleOnRN(commitScale, scaleValue.get());
     },
   });
   const panGesture = usePanGesture({
@@ -144,8 +135,7 @@ export function useCameraZoom(videoSize: { width: number; height: number }) {
     scaleValue.set(1);
     translationX.set(0);
     translationY.set(0);
-    setScale(1);
   }, [scaleValue, translationX, translationY]);
 
-  return { scale, scaleStyle, translationStyle, gesture, onLayout, reset };
+  return { scaleStyle, translationStyle, gesture, onLayout, reset };
 }

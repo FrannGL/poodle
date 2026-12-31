@@ -1,7 +1,16 @@
 import { Buffer } from 'buffer';
 import * as Crypto from 'expo-crypto';
 import TcpSocket from 'react-native-tcp-socket';
-import { BufferTarget, EncodedPacket, EncodedVideoPacketSource, Mp4OutputFormat, Output } from 'mediabunny';
+import {
+  BufferTarget,
+  EncodedAudioPacketSource,
+  EncodedPacket,
+  EncodedVideoPacketSource,
+  MovOutputFormat,
+  Mp4OutputFormat,
+  Output,
+  StreamTarget,
+} from 'mediabunny';
 import type { CameraSettings } from '../types/camera';
 
 const DVRIP_PORT = 34567;
@@ -9,10 +18,6 @@ const HEADER_SIZE = 20;
 const PAGE_SIZE = 64;
 const SUCCESS_CODES = new Set([100, 110, 111]);
 const HASH_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-// Build a modest playback cushion when the camera can deliver data quickly,
-// while keeping the startup wait bounded on slower camera/network links.
-const INITIAL_BUFFER_BYTES = 256 * 1024;
-const INITIAL_BUFFER_WAIT_MS = 900;
 
 export type DvripRecording = {
   id: string;
@@ -37,7 +42,16 @@ type DvripResponse = {
 };
 
 type DvripPacket = { messageId: number; payload: Buffer };
-type DvripVideoChunk = { frame: Buffer; codec: 'h264' | 'h265'; fps: number | null };
+type DvripVideoChunk = {
+  kind: 'video';
+  frame: Buffer;
+  codec: 'h264' | 'h265';
+  fps: number | null;
+  width: number;
+  height: number;
+};
+type DvripAudioChunk = { kind: 'audio'; frame: Buffer; codec: 'alaw'; sampleRate: 8000 };
+type DvripMediaChunk = DvripVideoChunk | DvripAudioChunk;
 type PacketWaiter = {
   resolve: (packet: DvripPacket) => void;
   reject: (error: Error) => void;
@@ -290,7 +304,7 @@ class DvripClient {
     );
   }
 
-  async *download(recording: DvripRecording): AsyncGenerator<DvripVideoChunk> {
+  async *download(recording: DvripRecording): AsyncGenerator<DvripMediaChunk> {
     const playback = (action: string) => ({
       Name: 'OPPlayBack',
       OPPlayBack: {
@@ -326,8 +340,19 @@ class DvripClient {
           continue;
         }
         for (const frame of demuxer.push(packet.payload)) {
+          if (frame.kind === 'audio') {
+            yield frame;
+            continue;
+          }
           if (!demuxer.codec) throw new Error('La cámara no indicó el codec del video.');
-          yield { frame, codec: demuxer.codec, fps: demuxer.fps };
+          yield {
+            kind: 'video',
+            frame: frame.frame,
+            codec: demuxer.codec,
+            fps: demuxer.fps,
+            width: demuxer.width,
+            height: demuxer.height,
+          };
         }
       }
     } finally {
@@ -349,19 +374,21 @@ class FrameDemuxer {
   private buffer = Buffer.alloc(0);
   codec: 'h264' | 'h265' | null = null;
   fps: number | null = null;
+  width = 0;
+  height = 0;
 
   push(data: Buffer) {
     this.buffer = Buffer.concat([this.buffer, data]);
-    const frames: Buffer[] = [];
+    const frames: DvripMediaChunk[] = [];
     while (true) {
       const frame = this.popFrame();
       if (frame === null) break;
-      if (frame.length) frames.push(frame);
+      if (frame) frames.push(frame);
     }
     return frames;
   }
 
-  private popFrame() {
+  private popFrame(): DvripMediaChunk | null | false {
     if (this.buffer.length < 8) return null;
     const type = this.buffer.readUInt32BE(0);
     let headerSize: number;
@@ -372,16 +399,26 @@ class FrameDemuxer {
       this.codec = media === 3 ? 'h265' : 'h264';
       const fps = this.buffer[5];
       this.fps = fps >= 1 && fps <= 60 ? fps : null;
+      this.width = this.buffer[6] * 8;
+      this.height = this.buffer[7] * 8;
       headerSize = 16;
       frameLength = this.buffer.readUInt32LE(12);
     } else if (type === 0x1fd) {
       headerSize = 8;
       frameLength = this.buffer.readUInt32LE(4);
-    } else if (type === 0x1fa || type === 0x1f9) {
+    } else if (type === 0x1fa) {
+      const frameSize = this.buffer.readUInt16LE(6);
+      if (this.buffer.length < 8 + frameSize) return null;
+      const codecCode = this.buffer[4];
+      const audioFrame = Buffer.from(this.buffer.subarray(8, 8 + frameSize));
+      this.buffer = Buffer.from(this.buffer.subarray(8 + frameSize));
+      if (codecCode !== 0x0e) return false;
+      return { kind: 'audio', frame: audioFrame, codec: 'alaw', sampleRate: 8000 };
+    } else if (type === 0x1f9) {
       const frameSize = this.buffer.readUInt16LE(6);
       if (this.buffer.length < 8 + frameSize) return null;
       this.buffer = Buffer.from(this.buffer.subarray(8 + frameSize));
-      return Buffer.alloc(0);
+      return false;
     } else {
       const sync = this.findSyncWord();
       if (sync < 0) {
@@ -389,13 +426,21 @@ class FrameDemuxer {
         return null;
       }
       if (sync > 0) this.buffer = Buffer.from(this.buffer.subarray(sync));
-      return Buffer.alloc(0);
+      return false;
     }
     if (frameLength > 16 * 1024 * 1024) throw new Error('La cámara envió un cuadro de video demasiado grande.');
     if (this.buffer.length < headerSize + frameLength) return null;
     const frame = Buffer.from(this.buffer.subarray(headerSize, headerSize + frameLength));
     this.buffer = Buffer.from(this.buffer.subarray(headerSize + frameLength));
-    return this.prepareFrame(frame);
+    const preparedFrame = this.prepareFrame(frame);
+    return {
+      kind: 'video',
+      frame: preparedFrame,
+      codec: this.codec!,
+      fps: this.fps,
+      width: this.width,
+      height: this.height,
+    };
   }
 
   private findSyncWord() {
@@ -450,10 +495,43 @@ export async function startDvripRecordingStream(
   let stopped = false;
   let served = false;
   let connectionTimer: ReturnType<typeof setTimeout> | null = null;
-  let preparedBytes = 0;
-  const initialChunks: Buffer[] = [];
-  let deferredNext: Promise<IteratorResult<DvripVideoChunk>> | null = null;
-  let iterator: AsyncGenerator<DvripVideoChunk> | null = null;
+  let iterator: AsyncGenerator<DvripMediaChunk> | null = null;
+  let output: Output | null = null;
+  let outputStarted = false;
+  let outputFinalized = false;
+  let writeChain = Promise.resolve();
+  let bytesSent = 0;
+  const pendingChunks: Buffer[] = [];
+
+  const writeToClient = async (chunk: Buffer) => {
+    const socket = activeSocket;
+    if (stopped || !socket || socket.destroyed) return;
+    if (!socket.write(chunk)) {
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          socket.off('drain', finish);
+          socket.off('close', finish);
+          socket.off('error', finish);
+          resolve();
+        };
+        socket.once('drain', finish);
+        socket.once('close', finish);
+        socket.once('error', finish);
+      });
+    }
+    bytesSent += chunk.length;
+    onProgress?.(bytesSent);
+  };
+
+  const enqueueOutputChunk = (data: Uint8Array) => {
+    const chunk = Buffer.from(data);
+    if (stopped) return;
+    if (!activeSocket) {
+      pendingChunks.push(chunk);
+      return;
+    }
+    writeChain = writeChain.then(() => writeToClient(chunk));
+  };
 
   const stop = () => {
     if (stopped) return;
@@ -463,38 +541,85 @@ export async function startDvripRecordingStream(
     server?.close();
     client.close();
     void iterator?.return(undefined);
+    if (outputStarted && !outputFinalized) void output?.cancel().catch(() => undefined);
   };
 
   try {
     await client.login(camera);
     iterator = client.download(recording);
-    const first = await iterator.next();
-    if (first.done || first.value.frame.length === 0) {
+    const initialMedia: DvripMediaChunk[] = [];
+    let firstVideo: DvripVideoChunk | null = null;
+    while (!firstVideo) {
+      const result = await iterator.next();
+      if (result.done) break;
+      initialMedia.push(result.value);
+      if (result.value.kind === 'video') firstVideo = result.value;
+    }
+    if (!firstVideo || firstVideo.frame.length === 0) {
       throw new Error('La cámara no envió cuadros de video para ese clip.');
     }
 
-    let codec = first.value.codec;
-    let fps = first.value.fps;
-    initialChunks.push(first.value.frame);
-    preparedBytes += first.value.frame.length;
-    const bufferDeadline = Date.now() + INITIAL_BUFFER_WAIT_MS;
-    while (preparedBytes < INITIAL_BUFFER_BYTES && Date.now() < bufferDeadline) {
-      const next = iterator.next();
-      const remainingMs = Math.max(1, bufferDeadline - Date.now());
-      const result = await Promise.race([
-        next,
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), remainingMs)),
-      ]);
-      if (!result) {
-        deferredNext = next;
-        break;
-      }
-      if (result.done) break;
-      codec = result.value.codec;
-      fps = result.value.fps ?? fps;
-      initialChunks.push(result.value.frame);
-      preparedBytes += result.value.frame.length;
+    const codec = firstVideo.codec;
+    const fps = firstVideo.fps;
+    const frameRate = fps ?? 15;
+    if (firstVideo.width <= 0 || firstVideo.height <= 0) {
+      throw new Error('La cámara no indicó el tamaño de los cuadros del clip.');
     }
+    const streamTarget = new StreamTarget(
+      new WritableStream({
+        write: ({ data }) => enqueueOutputChunk(data),
+      }),
+    );
+    output = new Output({
+      format: new MovOutputFormat({ fastStart: 'fragmented', minimumFragmentDuration: 0.35 }),
+      target: streamTarget,
+    });
+    const videoSource = new EncodedVideoPacketSource(codec === 'h265' ? 'hevc' : 'avc');
+    const audioSource = new EncodedAudioPacketSource('alaw');
+    output.addVideoTrack(videoSource, { frameRate });
+    output.addAudioTrack(audioSource, {
+      decoderConfig: { codec: 'alaw', sampleRate: 8000, numberOfChannels: 1 },
+    });
+    await output.start();
+    outputStarted = true;
+
+    let videoSequence = 0;
+    let audioSequence = 0;
+    let videoTimestamp = 0;
+    let audioTimestamp = 0;
+    const addMediaChunk = async (chunk: DvripMediaChunk) => {
+      if (chunk.kind === 'audio') {
+        const duration = chunk.frame.length / chunk.sampleRate;
+        await audioSource.add(
+          new EncodedPacket(new Uint8Array(chunk.frame), 'key', audioTimestamp, duration, audioSequence),
+        );
+        audioTimestamp += duration;
+        audioSequence += 1;
+        return;
+      }
+      if (chunk.codec !== codec) throw new Error('El clip cambió de códec durante la reproducción.');
+      const duration = 1 / (chunk.fps ?? frameRate);
+      await videoSource.add(
+        new EncodedPacket(
+          new Uint8Array(chunk.frame),
+          isKeyframe(chunk.frame, codec) ? 'key' : 'delta',
+          videoTimestamp,
+          duration,
+          videoSequence,
+        ),
+        videoSequence === 0
+          ? {
+              decoderConfig: {
+                codec: codec === 'h265' ? 'hvc1.1.6.L93' : getAvcCodecString(chunk.frame),
+                codedWidth: chunk.width,
+                codedHeight: chunk.height,
+              },
+            }
+          : undefined,
+      );
+      videoTimestamp += duration;
+      videoSequence += 1;
+    };
 
     server = TcpSocket.createServer({ noDelay: true }, (socket) => {
       if (served || stopped) {
@@ -510,52 +635,8 @@ export async function startDvripRecordingStream(
         if (!stopped) onError?.(new Error(`VLC perdió la reproducción: ${error.message}`));
         stop();
       });
-      void (async () => {
-        let bytesSent = 0;
-        const writeChunk = async (chunk: Buffer) => {
-          if (stopped || socket.destroyed) return false;
-          if (!socket.write(chunk)) {
-            await new Promise<void>((resolve) => {
-              const finish = () => {
-                socket.off('drain', finish);
-                socket.off('close', finish);
-                socket.off('error', finish);
-                resolve();
-              };
-              socket.once('drain', finish);
-              socket.once('close', finish);
-              socket.once('error', finish);
-            });
-          }
-          return !stopped && !socket.destroyed;
-        };
-
-        try {
-          for (const chunk of initialChunks) {
-            if (!(await writeChunk(chunk))) return;
-            bytesSent += chunk.length;
-            onProgress?.(bytesSent);
-          }
-          while (!stopped) {
-            const next = deferredNext ?? iterator!.next();
-            deferredNext = null;
-            const result = await next;
-            if (result.done) break;
-            if (!(await writeChunk(result.value.frame))) return;
-            bytesSent += result.value.frame.length;
-            onProgress?.(bytesSent);
-          }
-          if (!stopped && !socket.destroyed) socket.end();
-          stop();
-        } catch (error) {
-          if (!stopped) {
-            onError?.(
-              error instanceof Error ? error : new Error('Se interrumpió el flujo del clip.'),
-            );
-          }
-          stop();
-        }
-      })();
+      const queued = pendingChunks.splice(0);
+      for (const chunk of queued) writeChain = writeChain.then(() => writeToClient(chunk));
     });
 
     await new Promise<void>((resolve, reject) => {
@@ -571,6 +652,31 @@ export async function startDvripRecordingStream(
       onError?.(new Error('VLC no pudo abrir el flujo local del clip.'));
       stop();
     }, 15000);
+
+    void (async () => {
+      try {
+        for (const chunk of initialMedia) await addMediaChunk(chunk);
+        while (!stopped) {
+          const result = await iterator!.next();
+          if (result.done) break;
+          await addMediaChunk(result.value);
+        }
+        if (!stopped) {
+          await output!.finalize();
+          outputFinalized = true;
+          await writeChain;
+          const socket = activeSocket as ReturnType<typeof TcpSocket.createConnection> | null;
+          if (socket && !socket.destroyed) socket.end();
+          stop();
+        }
+      } catch (error) {
+        if (!stopped) {
+          onError?.(error instanceof Error ? error : new Error('Se interrumpió el flujo del clip.'));
+        }
+        stop();
+      }
+    })();
+
     return {
       uri: `tcp://127.0.0.1:${address.port}`,
       codec,
@@ -587,7 +693,7 @@ export async function startDvripRecordingStream(
 export async function *downloadDvripRecording(
   camera: CameraSettings,
   recording: DvripRecording,
-): AsyncGenerator<DvripVideoChunk> {
+): AsyncGenerator<DvripMediaChunk> {
   const client = await DvripClient.connect(camera.ip.trim());
   try {
     await client.login(camera);
@@ -649,6 +755,7 @@ export async function createDvripRecordingMp4(
 
   try {
     for await (const chunk of downloadDvripRecording(camera, recording)) {
+      if (chunk.kind !== 'video') continue;
       if (!output) {
         codec = chunk.codec;
         fps = chunk.fps ?? 15;

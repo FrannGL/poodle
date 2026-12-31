@@ -70,14 +70,6 @@ function GridCameraTile({ camera, playerState, tileSize, onTileLayout }: GridCam
               {camera.name}
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Restablecer zoom de ${camera.name}, ${zoom.scale.toFixed(1)} por`}
-            onPress={zoom.reset}
-            style={styles.gridZoomButton}
-          >
-            <Text style={styles.gridZoomText}>{zoom.scale.toFixed(1)}×</Text>
-          </Pressable>
           {!playerState.isPlaying ? (
             <View pointerEvents="none" style={styles.gridLoading}>
               {playerState.isOpening ? <ActivityIndicator color="#FCE0AF" /> : null}
@@ -239,14 +231,6 @@ export function CameraFullscreenModal({
               />
             </View>
             <View style={styles.utilityGroup}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Restablecer zoom, ${zoom.scale.toFixed(1)} por`}
-                onPress={zoom.reset}
-                style={styles.zoomResetButton}
-              >
-                <Text style={styles.zoomResetText}>{zoom.scale.toFixed(1)}×</Text>
-              </Pressable>
               {activeCamera ? <PtzControls camera={activeCamera} /> : null}
             </View>
           </View>
@@ -305,19 +289,6 @@ const styles = StyleSheet.create({
   gridLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#9C7B69' },
   gridLiveDotOn: { backgroundColor: '#F5A462' },
   gridTileName: { color: '#FFF5E6', fontSize: 11, fontWeight: '700', flexShrink: 1 },
-  gridZoomButton: {
-    position: 'absolute',
-    right: 8,
-    bottom: 8,
-    minWidth: 40,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    backgroundColor: 'rgba(38, 22, 16, 0.78)',
-  },
-  gridZoomText: { color: '#FFF5E6', fontSize: 10, fontWeight: '800' },
   gridLoading: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
@@ -368,16 +339,6 @@ const styles = StyleSheet.create({
   },
   qualityGroup: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   utilityGroup: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  zoomResetButton: {
-    minWidth: 42,
-    minHeight: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    backgroundColor: 'rgba(252, 224, 175, 0.16)',
-  },
-  zoomResetText: { color: '#FFF5E6', fontSize: 10, fontWeight: '800' },
   fullscreenLoading: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',

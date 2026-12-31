@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useVlcPlayer, useVlcPlayerEvent, useVlcPlayerStatus, type VlcSourceInput } from 'rn-vlc-plyr';
 import { makeRtspUrl } from '../utils/rtsp';
 import type { CameraSettings, StreamQuality } from '../types/camera';
@@ -8,6 +8,7 @@ export function useCameraPlayer(
   enabled = true,
   streamOverride?: StreamQuality,
   sourceOverride?: VlcSourceInput,
+  muted = true,
 ) {
   const source = useMemo(() => {
     if (!camera || !enabled) return null;
@@ -18,10 +19,13 @@ export function useCameraPlayer(
   }, [camera, enabled, sourceOverride, streamOverride]);
 
   const player = useVlcPlayer(source, (instance) => {
-    instance.muted = true;
+    instance.muted = muted;
     instance.autoPlay = true;
     instance.libvlcOptions = ['--network-caching=300'];
   });
+  useEffect(() => {
+    player.muted = muted;
+  }, [muted, player]);
   const status = useVlcPlayerStatus(player);
   const [videoSizeState, setVideoSizeState] = useState({
     source,

@@ -38,7 +38,13 @@ export function HomeScreen() {
   const [storageCheckResult, setStorageCheckResult] = useState('');
   const [formError, setFormError] = useState('');
   const gridMode = fullscreen && fullscreenMode === 'grid';
-  const playerState = useCameraPlayer(activeCamera, !gridMode && !recordingsOpen);
+  const playerState = useCameraPlayer(
+    activeCamera,
+    !gridMode && !recordingsOpen,
+    undefined,
+    undefined,
+    !(fullscreen && !gridMode && !recordingsOpen),
+  );
   const zoom = useCameraZoom(playerState.videoSize);
 
   const openAddCamera = () => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import Slider from '@react-native-community/slider';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { VlcPlayerView } from 'rn-vlc-plyr';
@@ -24,6 +25,17 @@ function clockTime(value: number) {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+function parseCameraTime(value: string) {
+  const timestamp = Date.parse(value.replace(' ', 'T'));
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+function cameraTimeAt(value: string, offsetMs: number) {
+  const date = new Date(parseCameraTime(value) + offsetMs);
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
 function clipLabel(value: string) {
   const [date = '', time = ''] = value.split(' ');
   const [, month, day] = date.split('-');
@@ -39,12 +51,19 @@ export function RecordingPlayerScreen({ camera, recording, onBack }: RecordingPl
   const [shareError, setShareError] = useState('');
   const [shareStage, setShareStage] = useState<'download' | 'muxing'>('download');
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [seekPreviewMs, setSeekPreviewMs] = useState<number | null>(null);
+  const [seeking, setSeeking] = useState(false);
+  const [playbackStartMs, setPlaybackStartMs] = useState(0);
   const elapsedBeforePlay = useRef(0);
+  const pendingSeekMs = useRef<number | null>(null);
   const [restartPlayback, setRestartPlayback] = useState(0);
   const playbackSession = useRef<DvripPlaybackStream | null>(null);
   const lastShareProgressAt = useRef(0);
-  const playerState = useCameraPlayer(camera, true, undefined, source);
+  const playerState = useCameraPlayer(camera, true, undefined, source, false);
   const { player, videoSize } = playerState;
+  const recordingDurationMs = Math.max(0, parseCameraTime(recording.endTime) - parseCameraTime(recording.beginTime));
+  const maxSeekMs = Math.max(0, recordingDurationMs - 1000);
+  const displayedElapsedMs = seekPreviewMs ?? elapsedMs;
 
   useEffect(() => {
     if (player.status !== 'playing') return;
@@ -54,7 +73,8 @@ export function RecordingPlayerScreen({ camera, recording, onBack }: RecordingPl
     const interval = setInterval(updateElapsed, 250);
     updateElapsed();
     return () => {
-      elapsedBeforePlay.current = baseElapsed + Date.now() - startedAt;
+      elapsedBeforePlay.current = pendingSeekMs.current ?? baseElapsed + Date.now() - startedAt;
+      pendingSeekMs.current = null;
       setElapsedMs(elapsedBeforePlay.current);
       clearInterval(interval);
     };
@@ -65,10 +85,10 @@ export function RecordingPlayerScreen({ camera, recording, onBack }: RecordingPl
     let session: DvripPlaybackStream | null = null;
     void startDvripRecordingStream(
       camera,
-      recording,
-      (bytes) => {
-        if (current) setStreamBytes(bytes);
-      },
+      playbackStartMs > 0
+        ? { ...recording, beginTime: cameraTimeAt(recording.beginTime, playbackStartMs) }
+        : recording,
+      (bytesSent) => current && setStreamBytes(bytesSent),
       (error) => {
         if (current) setStreamError(error.message);
       },
@@ -80,20 +100,15 @@ export function RecordingPlayerScreen({ camera, recording, onBack }: RecordingPl
         }
         session = nextSession;
         playbackSession.current = nextSession;
-        const frameRateOption = nextSession.fps
-          ? `:${nextSession.codec === 'h265' ? 'hevc' : 'h264'}-fps=${nextSession.fps}`
-          : null;
+        setSeeking(false);
         setSource({
           uri: nextSession.uri,
-          vlcOptions: [
-            `:demux=${nextSession.codec}`,
-            ...(frameRateOption ? [frameRateOption] : []),
-            ':network-caching=600',
-          ],
+          vlcOptions: [':demux=mp4', ':network-caching=1800'],
         });
       })
       .catch((error: unknown) => {
         if (current) {
+          setSeeking(false);
           setStreamError(
             error instanceof Error ? error.message : 'No pudimos preparar este clip para reproducirlo.',
           );
@@ -104,7 +119,23 @@ export function RecordingPlayerScreen({ camera, recording, onBack }: RecordingPl
       session?.stop();
       if (playbackSession.current === session) playbackSession.current = null;
     };
-  }, [camera, recording, restartPlayback]);
+  }, [camera, playbackStartMs, recording, restartPlayback]);
+
+  const seekTo = (value: number) => {
+    const targetMs = Math.max(0, Math.min(maxSeekMs, Math.floor(value) * 1000));
+    pendingSeekMs.current = targetMs;
+    elapsedBeforePlay.current = targetMs;
+    setElapsedMs(targetMs);
+    setSeekPreviewMs(null);
+    setSeeking(true);
+    setStreamBytes(0);
+    setStreamError('');
+    playbackSession.current?.stop();
+    playbackSession.current = null;
+    setSource(null);
+    setPlaybackStartMs(targetMs);
+    setRestartPlayback((current) => current + 1);
+  };
 
   const shareRecording = async () => {
     if (sharing) return;
@@ -114,6 +145,7 @@ export function RecordingPlayerScreen({ camera, recording, onBack }: RecordingPl
     setShareStage('download');
     elapsedBeforePlay.current = 0;
     setElapsedMs(0);
+    setPlaybackStartMs(0);
     setSource(null);
     playbackSession.current?.stop();
     playbackSession.current = null;
@@ -175,7 +207,7 @@ export function RecordingPlayerScreen({ camera, recording, onBack }: RecordingPl
           <View pointerEvents="none" style={styles.videoLoading}>
             <ActivityIndicator color="#F7BE70" size="large" />
             <Text style={styles.videoLoadingText}>
-              {source ? 'Iniciando reproducción…' : 'Cargando búfer inicial…'}
+              {source ? 'Iniciando reproducción…' : seeking ? 'Buscando en la grabación…' : 'Cargando búfer inicial…'}
             </Text>
             {streamBytes > 0 ? <Text style={styles.bufferText}>{Math.round(streamBytes / 1024)} KB</Text> : null}
           </View>
@@ -185,8 +217,25 @@ export function RecordingPlayerScreen({ camera, recording, onBack }: RecordingPl
 
       <View style={styles.controls}>
         <View style={styles.timeRow}>
-          <Text style={styles.timeText}>{clockTime(elapsedMs)}</Text>
-          <Text style={styles.liveLabel}>GRABACIÓN SD</Text>
+          <Text style={styles.timeText}>{clockTime(displayedElapsedMs)}</Text>
+          <Text style={styles.timeText}>{clockTime(recordingDurationMs)}</Text>
+        </View>
+        <Slider
+          accessibilityLabel="Posición de la grabación"
+          disabled={!source || Boolean(streamError) || recordingDurationMs <= 0}
+          minimumValue={0}
+          maximumValue={Math.max(1, Math.floor(maxSeekMs / 1000))}
+          step={1}
+          value={Math.min(displayedElapsedMs / 1000, Math.floor(maxSeekMs / 1000))}
+          minimumTrackTintColor="#F7BE70"
+          maximumTrackTintColor="#51372B"
+          thumbTintColor="#F7BE70"
+          onValueChange={(value) => setSeekPreviewMs(value * 1000)}
+          onSlidingComplete={seekTo}
+          style={styles.seekSlider}
+        />
+        <View style={styles.timeRow}>
+          <Text style={styles.seekHint}>Arrastrá para avanzar o retroceder</Text>
         </View>
         <View style={styles.transportControls}>
           <Pressable
@@ -246,9 +295,10 @@ const styles = StyleSheet.create({
   bufferText: { color: '#B99C87', fontSize: 10 },
   errorText: { color: '#F4A08A', fontSize: 12, lineHeight: 18, textAlign: 'center', paddingHorizontal: 24 },
   controls: { paddingTop: 16, paddingBottom: 16 },
-  timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 13 },
+  timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   timeText: { color: '#F6DFC2', fontSize: 11, fontVariant: ['tabular-nums'] },
-  liveLabel: { color: '#B99C87', fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
+  seekSlider: { width: '100%', height: 30, marginVertical: 0 },
+  seekHint: { color: '#8B7464', fontSize: 9, marginBottom: 10 },
   transportControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   playButton: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F7BE70' },
   playButtonDisabled: { opacity: 0.55 },
